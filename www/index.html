@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart YouTube AI</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f0f0f; color: #fff; padding: 16px; }
+    .card { max-width: 540px; margin: auto; background: #1c1c1c; padding: 18px; border-radius: 14px; }
+    h2 { margin: 0 0 14px; color: #ff4444; text-align: center; }
+    label { display: block; font-size: 13px; color: #bbb; margin-top: 10px; }
+    input, select, textarea, button {
+      width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: none; font-size: 15px;
+    }
+    input, select, textarea { background: #2c2c2c; color: #fff; }
+    textarea { resize: vertical; min-height: 70px; }
+    button { background: #ff0000; color: #fff; font-weight: bold; margin-top: 14px; cursor: pointer; }
+    button.secondary { background: #333; margin-top: 8px; }
+    button:disabled { opacity: 0.6; }
+    .output {
+      margin-top: 16px; background: #121212; padding: 14px; border-radius: 10px;
+      white-space: pre-wrap; font-size: 14px; line-height: 1.5; max-height: 55vh; overflow-y: auto;
+    }
+    .note { font-size: 12px; color: #888; margin-top: 10px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Smart YouTube AI</h2>
+
+    <label>Groq API Key (saved on device):</label>
+    <input type="password" id="apiKey" placeholder="gsk_...">
+
+    <label>Video Topic / Idea:</label>
+    <textarea id="topic" placeholder="Describe any video idea you want to make..."></textarea>
+
+    <label>Video Category (All Types):</label>
+    <select id="category">
+      <option value="Any / Custom">Any / Custom</option>
+      <option value="YouTube Shorts / Reels">YouTube Shorts / Reels</option>
+      <option value="Gaming / Gameplay">Gaming / Gameplay</option>
+      <option value="Tutorial / How-To">Tutorial / How-To</option>
+      <option value="Tech Review / Unboxing">Tech Review / Unboxing</option>
+      <option value="Vlog / Lifestyle">Vlog / Lifestyle</option>
+      <option value="Facts / Documentary / Storytelling">Facts / Documentary / Storytelling</option>
+      <option value="Comedy / Skit / Entertainment">Comedy / Skit / Entertainment</option>
+      <option value="News / Commentary / Reaction">News / Commentary / Reaction</option>
+      <option value="Motivation / Podcast">Motivation / Podcast</option>
+      <option value="Music / Edit / Montage">Music / Edit / Montage</option>
+    </select>
+
+    <label>Format & Length:</label>
+    <select id="vtype">
+      <option value="Short-form (under 60 seconds, 9:16)">Short-form (under 60s)</option>
+      <option value="Medium Video (3-8 minutes, 16:9)">Medium Video (3-8 min)</option>
+      <option value="Long Video (10-20+ minutes, 16:9)">Long Video (10-20+ min)</option>
+    </select>
+
+    <label>Style / Tone:</label>
+    <select id="tone">
+      <option value="Viral & High-Energy">Viral & High-Energy</option>
+      <option value="Cinematic & Storytelling">Cinematic & Storytelling</option>
+      <option value="Funny & Engaging">Funny & Engaging</option>
+      <option value="Calm, Clear & Educational">Calm, Clear & Educational</option>
+      <option value="Professional & Analytical">Professional & Analytical</option>
+    </select>
+
+    <label>Script Language:</label>
+    <select id="lang">
+      <option value="English">English</option>
+      <option value="Nepali (Romanized)">Nepali (Romanized)</option>
+      <option value="Nepali (Devanagari)">Nepali (Devanagari)</option>
+      <option value="Hindi / Hinglish">Hindi / Hinglish</option>
+    </select>
+
+    <button id="genBtn" onclick="generatePlan()">Generate Complete Video Plan</button>
+    <button id="copyBtn" class="secondary" onclick="copyOutput()" style="display:none;">Copy Result</button>
+    <div id="result" class="output" style="display:none;"></div>
+    <p class="note">Your API key stays in localStorage on your phone only.</p>
+  </div>
+
+  <script>
+    const keyInput = document.getElementById("apiKey");
+    keyInput.value = localStorage.getItem("groq_api_key") || "";
+
+    async function generatePlan() {
+      const apiKey = keyInput.value.trim();
+      const topic = document.getElementById("topic").value.trim();
+      const category = document.getElementById("category").value;
+      const vtype = document.getElementById("vtype").value;
+      const tone = document.getElementById("tone").value;
+      const lang = document.getElementById("lang").value;
+      const btn = document.getElementById("genBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const resBox = document.getElementById("result");
+
+      if (!apiKey) { alert("Please enter your Groq API Key first."); return; }
+      if (!topic) { alert("Please enter a video topic or idea."); return; }
+
+      localStorage.setItem("groq_api_key", apiKey);
+      btn.disabled = true;
+      btn.innerText = "Generating...";
+      copyBtn.style.display = "none";
+      resBox.style.display = "block";
+      resBox.innerText = "AI is creating your full video plan...";
+
+      const prompt = `You are an expert YouTube Producer, Scriptwriter, Editor, and SEO Strategist.
+Topic: ${topic}
+Category: ${category}
+Format & Length: ${vtype}
+Style / Tone: ${tone}
+Output Language: ${lang}
+
+Provide a complete, ready-to-produce YouTube package with these exact sections:
+1. 5 Viral Click-Worthy Titles
+2. Thumbnail Concept & Exact Text Overlay
+3. Full Video Script (with a strong first 5-second hook, timestamps/scenes, and CTA)
+4. Shot List, Visuals & Editing Guide (B-roll, transitions, captions, SFX, music mood)
+5. SEO Description (with hashtags & keywords)
+6. Comma-separated Tags
+7. Best Posting & Monetization Tips for this video`;
+
+      try {
+        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + apiKey
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            messages: [
+              { role: "system", content: "You are a world-class YouTube AI Manager capable of planning any type of video." },
+              { role: "user", content: prompt }
+            ]
+          })
+        });
+        const data = await response.json();
+        if (data.error) {
+          resBox.innerText = "Error: " + data.error.message;
+        } else {
+          resBox.innerText = data.choices[0].message.content;
+          copyBtn.style.display = "block";
+        }
+      } catch (e) {
+        resBox.innerText = "Network Error: " + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Generate Complete Video Plan";
+      }
+    }
+
+    function copyOutput() {
+      const text = document.getElementById("result").innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById("copyBtn");
+        btn.innerText = "Copied!";
+        setTimeout(() => btn.innerText = "Copy Result", 1500);
+      });
+    }
+  </script>
+</body>
+</html>
